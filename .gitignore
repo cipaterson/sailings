@@ -32,8 +32,10 @@
 /public/assets
 
 # Ignore key files for decrypting credentials and more.
+# This is where the master key is stored
 /config/*.key
-
+# Also ignore ALL key files anywhere in case the master key is put in the wrong place by mistake
+*.key
 
 # Ignore key files for decrypting credentials and more.
 /config/credentials/*.key

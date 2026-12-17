@@ -19,7 +19,7 @@ namespace :dev do
       {
         email_address: "cipaterson@proton.me",
         password: "Passwo1",
-        roles: [ :member, :crewing_operator, :maintenance ],
+        roles: [ :member, :office_staff, :crewing_operator, :maintenance ],
         first_name: "Chris", last_name: "Paterson",
         sailing_class: "S",
         fees_paid: Date.new(2025, 6, 25),
