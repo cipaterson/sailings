@@ -108,9 +108,16 @@ jobs:
         with:
           bundler-cache: true
 
+      - name: Cache pinned Chrome for Testing
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/selenium
+          key: selenium-chrome-157-${{ runner.os }}-${{ runner.arch }}
+
       - name: Run System Tests
         env:
           RAILS_ENV: test
+          SE_BROWSER_VERSION: "157"
           # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
           # REDIS_URL: redis://localhost:6379/0
         run: bin/rails db:test:prepare test:system

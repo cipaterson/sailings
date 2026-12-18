@@ -1,6 +1,13 @@
 require "test_helper"
 require "minitest/retry"
 
+# Pin the browser used by system tests. Selenium Manager resolves both Chrome
+# and chromedriver from this setting, including during Rails' driver preloading.
+# Override locally with SE_BROWSER_VERSION=... when debugging another version.
+PINNED_CHROME_VERSION = "157"
+ENV["SE_BROWSER_VERSION"] ||= PINNED_CHROME_VERSION
+require "selenium/webdriver"
+
 # Headless Chrome runs the whole suite in a single process against a Puma server
 # in a background thread. Under that load, async transitions (post-login
 # redirect + render, Turbo navigations, TomSelect dropdown close) can take
@@ -18,8 +25,15 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # Testing" into ~/.cache/selenium. Rails' driver preloading keeps only the
   # chromedriver path and drops the resolved browser path, so chromedriver fails
   # with "cannot find Chrome binary". Re-attach the browser binary explicitly.
+  CHROME_BINARY = Selenium::WebDriver::SeleniumManager.binary_paths("--browser", "chrome").fetch("browser_path")
+  expected_version = ENV.fetch("SE_BROWSER_VERSION")
+  chrome_version = IO.popen([ CHROME_BINARY, "--version" ], &:read)[/(\d+)\./, 1]
+  unless chrome_version == expected_version
+    raise "Expected Chrome #{expected_version}, got #{chrome_version || "unknown"} at #{CHROME_BINARY}"
+  end
+
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 900 ] do |options|
-    options.binary = Selenium::WebDriver::SeleniumManager.binary_paths("--browser", "chrome")["browser_path"]
+    options.binary = CHROME_BINARY
   end
 
   def sign_in_as(user, password: "password", expect_success: true)
