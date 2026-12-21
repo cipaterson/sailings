@@ -117,8 +117,8 @@ jobs:
       - name: Run System Tests
         env:
           RAILS_ENV: test
+          # Pin Chrome for Testing to avoid Capybara/Selenium driver-browser mismatches.
           SE_BROWSER_VERSION: "157"
-          SE_SKIP_DRIVER_IN_PATH: true
           # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
           # REDIS_URL: redis://localhost:6379/0
         run: bin/rails db:test:prepare test:system

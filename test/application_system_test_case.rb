@@ -2,11 +2,30 @@ require "test_helper"
 require "minitest/retry"
 
 # Pin the browser used by system tests. Selenium Manager resolves both Chrome
-# and chromedriver from this setting, including during Rails' driver preloading.
-# Override locally with SE_BROWSER_VERSION=... when debugging another version.
+# and chromedriver for this version (Chrome for Testing), including during
+# Rails' driver preloading. Override locally with SE_BROWSER_VERSION=... when
+# debugging another version.
 PINNED_CHROME_VERSION = "157"
 ENV["SE_BROWSER_VERSION"] ||= PINNED_CHROME_VERSION
 require "selenium/webdriver"
+
+PINNED_CHROME = Selenium::WebDriver::SeleniumManager.binary_paths(
+  "--browser", "chrome",
+  "--browser-version", ENV.fetch("SE_BROWSER_VERSION")
+)
+CHROME_BINARY = PINNED_CHROME.fetch("browser_path")
+CHROMEDRIVER_PATH = PINNED_CHROME.fetch("driver_path")
+
+# Rails preloads the driver before the driven_by block runs, and its preload
+# only keeps the driver path (not the browser path). Pin the driver now so a
+# system chromedriver can't be selected, and attach the browser binary below.
+Selenium::WebDriver::Chrome::Service.driver_path = CHROMEDRIVER_PATH
+
+expected_version = ENV.fetch("SE_BROWSER_VERSION")
+chrome_version = IO.popen([ CHROME_BINARY, "--version" ], &:read)[/(\d+)\./, 1]
+unless chrome_version == expected_version
+  raise "Expected Chrome #{expected_version}, got #{chrome_version || "unknown"} at #{CHROME_BINARY}"
+end
 
 # Headless Chrome runs the whole suite in a single process against a Puma server
 # in a background thread. Under that load, async transitions (post-login
@@ -21,19 +40,9 @@ Capybara.default_max_wait_time = 5
 Minitest::Retry.use!(retry_count: 2, verbose: true, io: $stdout)
 
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
-  # No system Chrome is installed; Selenium Manager auto-downloads "Chrome for
-  # Testing" into ~/.cache/selenium. Rails' driver preloading keeps only the
-  # chromedriver path and drops the resolved browser path, so chromedriver fails
-  # with "cannot find Chrome binary". Re-attach the browser binary explicitly.
-  CHROME_BINARY = Selenium::WebDriver::SeleniumManager.binary_paths("--browser", "chrome").fetch("browser_path")
-  expected_version = ENV.fetch("SE_BROWSER_VERSION")
-  chrome_version = IO.popen([ CHROME_BINARY, "--version" ], &:read)[/(\d+)\./, 1]
-  unless chrome_version == expected_version
-    raise "Expected Chrome #{expected_version}, got #{chrome_version || "unknown"} at #{CHROME_BINARY}"
-  end
-
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 900 ] do |options|
     options.binary = CHROME_BINARY
+    options.browser_version = expected_version
   end
 
   def sign_in_as(user, password: "password", expect_success: true)
